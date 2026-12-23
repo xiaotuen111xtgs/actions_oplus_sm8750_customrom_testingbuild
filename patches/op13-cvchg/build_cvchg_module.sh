@@ -26,10 +26,23 @@ LLVM_BIN="$4"
 KMI="$5"
 
 [ -f "$KDIR/Makefile" ] || { echo "error: '$KDIR' is not a kernel source tree" >&2; exit 1; }
-[ -f "$KOUT/Module.symvers" ] || { echo "error: '$KOUT/Module.symvers' missing; build the kernel first" >&2; exit 1; }
 [ -f "$CVCHG/src/cvchg.c" ] || { echo "error: '$CVCHG/src/cvchg.c' missing" >&2; exit 1; }
 [ -f "$CVCHG/src/cvchg.symvers" ] || { echo "error: '$CVCHG/src/cvchg.symvers' missing" >&2; exit 1; }
 [ -x "$LLVM_BIN/clang" ] || { echo "error: '$LLVM_BIN/clang' not found" >&2; exit 1; }
+
+# `make Image` emits vmlinux.symvers; Module.symvers is normally produced by a
+# full `make modules` run.  Seed Module.symvers from vmlinux.symvers so the
+# external module build can resolve vmlinux exports without building every
+# in-tree module.
+if [ ! -f "$KOUT/Module.symvers" ]; then
+    if [ -f "$KOUT/vmlinux.symvers" ]; then
+        cp "$KOUT/vmlinux.symvers" "$KOUT/Module.symvers"
+        echo "== Seeded $KOUT/Module.symvers from vmlinux.symvers =="
+    else
+        echo "error: neither '$KOUT/Module.symvers' nor '$KOUT/vmlinux.symvers' found; build the kernel first" >&2
+        exit 1
+    fi
+fi
 
 BUILD="$(mktemp -d "${TMPDIR:-/tmp}/cvchg-build.XXXXXX")"
 trap 'rm -rf "$BUILD"' EXIT
@@ -45,10 +58,22 @@ echo "   kernel out : $KOUT"
 echo "   llvm bin   : $LLVM_BIN"
 echo "   kmi        : $KMI"
 
+# `make Image` does not generate scripts/module.lds; modules_prepare does.
+echo "== Preparing module build tree =="
+make -C "$KDIR" O="$KOUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= modules_prepare
+
 # Kbuild needs the same O= tree as the kernel build so that Module.symvers,
 # generated headers and compiler flags match the resulting Image.
+EXTRA_SYMVERS_ARG=()
+if ! grep -q $'\talt_cb_patch_nops\t' "$KOUT/Module.symvers"; then
+    # Fallback for trees whose Module.symvers was generated from abi.stg and
+    # does not list the GKI core symbols.  When vmlinux.symvers already carries
+    # alt_cb_patch_nops, passing the override as well triggers duplicate-export
+    # errors in modpost.
+    EXTRA_SYMVERS_ARG=(KBUILD_EXTRA_SYMBOLS="$CVCHG/src/cvchg.symvers")
+fi
 make -C "$KDIR" O="$KOUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
-    KBUILD_EXTRA_SYMBOLS="$CVCHG/src/cvchg.symvers" \
+    "${EXTRA_SYMVERS_ARG[@]}" \
     M="$BUILD" modules
 
 KO="$BUILD/cvchg.ko"
