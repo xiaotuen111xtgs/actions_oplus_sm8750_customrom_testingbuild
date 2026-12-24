@@ -64,6 +64,10 @@
 - ✅ **Unicode Bypass Fix** – Path traversal protection *(always on)*
 - ✅ **Lineage Hide** – Procfs path and KernelSU `selinux_hide` hardening patches (BakaSU + SuSFS only)
 
+### 🐧 Boot Experience
+- ✅ **Verbose Boot** – VT/fbcon console with `console=tty0` and `ignore_loglevel`
+- ✅ **Tux Logo per CPU** – color Linux logo rendered once per online CPU core
+
 ### 🚀 Performance & Scheduler
 - ✅ **Fengchi / HMBIRD** – Advanced CPU scheduler optimizations for SM8750 *(turning it off also removes HMBIRD symbols that some OnePlus vendor modules may use)*
 - ✅ **BORE Scheduler** – Burst-Oriented Response Enhancer (EEVDF) for snappier interactivity *(optional, off by default)*
@@ -92,7 +96,7 @@
 ### 🔋 Battery & Power
 - ✅ **Wakelock Blocker** – Reduce idle battery drain
 - ✅ **Re-Kernel Support** – Enhanced app freezing via NoActive/Freezer *(optional)*
-- ✅ **op13-cvchg** – Build the matching `cvchg.ko` charging helper and flashable KSU zip alongside the kernel *(optional)*
+- ✅ **op13-cvchg v2.4.1** – Build the matching `cvchg.ko` charging helper and flashable KSU zip alongside the kernel *(optional)*
 
 ### 🧩 KernelSU Enhancements
 - ✅ **Multi-Manager** – Compatible with multiple KSU variants
@@ -162,13 +166,14 @@
    - ✅ SuSFS (recommended for hiding)
    - ✅ Lineage_Hide kernel patches (applied automatically with BakaSU + SuSFS)
    - ✅ op13-cvchg module artifact (builds a matching `cvchg.ko` + KSU zip)
+   - ✅ Verbose Boot + Tux Logo (VT/fbcon + boot logo per CPU)
    - ✅ Fengchi (performance scheduler)
    - ✅ Memory Opt Patches (24 optimizations)
    - 🔘 LTO Type: `thin` (balanced) / `none` (fastest compile) / `full` (max optimization)
    - 🔘 Optional features: LZ4KD, NTSync, IPv6 NAT, etc.
 5. Click **"Run workflow"** → Wait ~5-6 minutes
    - The run shows up as *"<KSU type> OP13 Build"* (or *"<KSU type> OP13 AOSP Build"*)
-6. Download `AnyKernel3_*.zip` from artifacts or Telegram (if you configured TG bot); the `cvchg-module` artifact is the separate flashable charging module zip.
+6. Download `AnyKernel3_*.zip` from artifacts or Telegram (if you configured TG bot); the `cvchg-module` artifact is the separate flashable charging module zip (v2.4.1).
 
 ### Workflow Optimizations
 This CI pipeline includes:

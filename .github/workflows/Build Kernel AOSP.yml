@@ -158,6 +158,11 @@ on:
         required: true
         type: boolean
         default: true
+      verbose_boot:
+        description: 'Enable verbose boot (VT/fbcon console + tty0/ignore_loglevel) and Tux logo per CPU core'
+        required: true
+        type: boolean
+        default: true
 
 jobs:
   build:
@@ -567,6 +572,25 @@ jobs:
                 ;;
             esac
           fi
+
+      - name: 🐧 Enable Verbose Boot & Tux Logo
+        if: inputs.verbose_boot
+        working-directory: kernel_workspace
+        run: |
+          DEFCONFIG="./common/arch/arm64/configs/gki_defconfig"
+          cat >> "$DEFCONFIG" << 'EOF'
+          CONFIG_VT=y
+          CONFIG_VT_CONSOLE=y
+          CONFIG_FB=y
+          CONFIG_FRAMEBUFFER_CONSOLE=y
+          CONFIG_FRAMEBUFFER_CONSOLE_DETECT_PRIMARY=y
+          CONFIG_DRM_FBDEV_EMULATION=y
+          CONFIG_DRM_SIMPLEDRM=y
+          CONFIG_LOGO=y
+          CONFIG_LOGO_LINUX_CLUT224=y
+          EOF
+          sed -i 's#^CONFIG_CMDLINE="\(.*\)"$#CONFIG_CMDLINE="\1 console=tty0 ignore_loglevel"#' "$DEFCONFIG"
+          grep -E '^CONFIG_CMDLINE=|^CONFIG_(VT|FB|FRAMEBUFFER_CONSOLE|DRM_FBDEV_EMULATION|DRM_SIMPLEDRM|LOGO)' "$DEFCONFIG"
 
       - name: Apply LZ4 1.10.0 & ZSTD 1.5.7 Patches
         if: inputs.lz4_enable
@@ -1021,7 +1045,7 @@ jobs:
         run: |
           set -e
           cd kernel_workspace
-          git clone --depth=1 --branch v2.4.0 https://github.com/aapplle/op13-cvchg.git op13-cvchg
+          git clone --depth=1 --branch v2.4.1 https://github.com/aapplle/op13-cvchg.git op13-cvchg
           export PATH="$HOME/.cargo/bin:$PATH"
           if ! command -v cargo >/dev/null 2>&1 || ! command -v rustup >/dev/null 2>&1; then
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
@@ -1043,9 +1067,9 @@ jobs:
             "6.6-android15-8-4k"
           (
             cd op13-cvchg
-            ZIP_NAME="cvchg-v2.4.0-${{ env.KERNEL_FULL_VERSION }}-palaziks_AOSP-ShiftPorts.zip" \
+            ZIP_NAME="cvchg-v2.4.1-${{ env.KERNEL_FULL_VERSION }}-palaziks_AOSP-ShiftPorts.zip" \
               ./src/build.sh --pack-only
-            cp 产物/cvchg-v2.4.0-*.zip "$GITHUB_WORKSPACE/kernel_workspace/"
+            cp 产物/cvchg-v2.4.1-*.zip "$GITHUB_WORKSPACE/kernel_workspace/"
           )
 
       - name: 🧠 Package AK3 ZIP
@@ -1110,7 +1134,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cvchg-module
-          path: ${{ github.workspace }}/kernel_workspace/cvchg-v2.4.0-*.zip
+          path: ${{ github.workspace }}/kernel_workspace/cvchg-v2.4.1-*.zip
 
       - name: 📝 Make ZRAM module
         run: |

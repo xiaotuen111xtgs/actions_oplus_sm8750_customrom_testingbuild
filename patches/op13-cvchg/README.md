@@ -13,7 +13,7 @@ in-tree kernel patch:
 
 When `cvchg_enable` is set, the workflows:
 
-1. clone `aapplle/op13-cvchg` at the pinned `v2.4.0` tag;
+1. clone `aapplle/op13-cvchg` at the pinned `v2.4.1` tag;
 2. cross-compile the Rust controller for `aarch64-unknown-linux-musl`;
 3. run `build_cvchg_module.sh` to compile `cvchg.ko` against the kernel tree
    that was just built, which gives it the matching vermagic and CRCs;
