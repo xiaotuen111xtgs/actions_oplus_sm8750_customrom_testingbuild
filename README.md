@@ -64,10 +64,6 @@
 - ✅ **Unicode Bypass Fix** – Path traversal protection *(always on)*
 - ✅ **Lineage Hide** – Procfs path and KernelSU `selinux_hide` hardening patches (BakaSU + SuSFS only)
 
-### 🐧 Boot Experience
-- ✅ **Verbose Boot** – VT/fbcon console with `console=tty0` and `ignore_loglevel`
-- ✅ **Tux Logo per CPU** – color Linux logo rendered once per online CPU core
-
 ### 🚀 Performance & Scheduler
 - ✅ **Fengchi / HMBIRD** – Advanced CPU scheduler optimizations for SM8750 *(turning it off also removes HMBIRD symbols that some OnePlus vendor modules may use)*
 - ✅ **BORE Scheduler** – Burst-Oriented Response Enhancer (EEVDF) for snappier interactivity *(optional, off by default)*
@@ -166,7 +162,6 @@
    - ✅ SuSFS (recommended for hiding)
    - ✅ Lineage_Hide kernel patches (applied automatically with BakaSU + SuSFS)
    - ✅ op13-cvchg module artifact (builds a matching `cvchg.ko` + KSU zip)
-   - ✅ Verbose Boot + Tux Logo (VT/fbcon + boot logo per CPU)
    - ✅ Fengchi (performance scheduler)
    - ✅ Memory Opt Patches (24 optimizations)
    - 🔘 LTO Type: `thin` (balanced) / `none` (fastest compile) / `full` (max optimization)

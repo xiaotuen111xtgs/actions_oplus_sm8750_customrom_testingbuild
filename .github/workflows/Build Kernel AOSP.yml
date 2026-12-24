@@ -158,12 +158,6 @@ on:
         required: true
         type: boolean
         default: true
-      verbose_boot:
-        description: 'Enable verbose boot (VT/fbcon console + tty0/ignore_loglevel) and Tux logo per CPU core'
-        required: true
-        type: boolean
-        default: true
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -572,25 +566,6 @@ jobs:
                 ;;
             esac
           fi
-
-      - name: 🐧 Enable Verbose Boot & Tux Logo
-        if: inputs.verbose_boot
-        working-directory: kernel_workspace
-        run: |
-          DEFCONFIG="./common/arch/arm64/configs/gki_defconfig"
-          cat >> "$DEFCONFIG" << 'EOF'
-          CONFIG_VT=y
-          CONFIG_VT_CONSOLE=y
-          CONFIG_FB=y
-          CONFIG_FRAMEBUFFER_CONSOLE=y
-          CONFIG_FRAMEBUFFER_CONSOLE_DETECT_PRIMARY=y
-          CONFIG_DRM_FBDEV_EMULATION=y
-          CONFIG_DRM_SIMPLEDRM=y
-          CONFIG_LOGO=y
-          CONFIG_LOGO_LINUX_CLUT224=y
-          EOF
-          sed -i 's#^CONFIG_CMDLINE="\(.*\)"$#CONFIG_CMDLINE="\1 console=tty0 ignore_loglevel"#' "$DEFCONFIG"
-          grep -E '^CONFIG_CMDLINE=|^CONFIG_(VT|FB|FRAMEBUFFER_CONSOLE|DRM_FBDEV_EMULATION|DRM_SIMPLEDRM|LOGO)' "$DEFCONFIG"
 
       - name: Apply LZ4 1.10.0 & ZSTD 1.5.7 Patches
         if: inputs.lz4_enable
