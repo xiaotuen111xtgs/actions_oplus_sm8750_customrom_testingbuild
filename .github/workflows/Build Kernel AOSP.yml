@@ -148,7 +148,16 @@ on:
         required: true
         type: boolean
         default: true
-
+      lineage_hide:
+        description: 'Apply Lineage_Hide kernel patches (requires BakaSU + SUSFS)'
+        required: true
+        type: boolean
+        default: true
+      cvchg_enable:
+        description: 'Build op13-cvchg charging helper module and KSU zip'
+        required: true
+        type: boolean
+        default: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -159,6 +168,9 @@ jobs:
       actions: write
       contents: read
     steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+
       - name: 🧠 Add swap space (for LTO link)
         run: |
           sudo fallocate -l 16G /mnt/swap_lto || sudo dd if=/dev/zero of=/mnt/swap_lto bs=1M count=16384
@@ -195,7 +207,7 @@ jobs:
           cd kernel_workspace
 
           sudo apt-get install -y --no-install-recommends -o Dpkg::Use-Pty=0 \
-            libelf-dev dos2unix pahole cmake &
+            libelf-dev dos2unix pahole cmake python3-pyelftools &
 
           echo "Cloning source repository..."
           curl -L https://github.com/palazik/android_kernel_common_oneplus_sm8750/archive/refs/heads/${{ env.KERNEL_FULL_VERSION }}_oneplus13_coloros16.zip \
@@ -467,6 +479,26 @@ jobs:
 
           echo "📦 [3/3] Applying 50_add_susfs kernel patch..."
           patch -p1 < 50_add_susfs_in_gki-android15-6.6.patch
+
+      - name: 🛡️ Apply Lineage Hide kernel patches
+        if: inputs.lineage_hide
+        working-directory: kernel_workspace/common
+        run: |
+          set -e
+          if [ "${{ inputs.ksu_type }}" != "BakaSU" ]; then
+            echo "::warning::Lineage_Hide kernel patches require BakaSU; skipping for ${{ inputs.ksu_type }}"
+            exit 0
+          fi
+          if [ "${{ inputs.SUSFS }}" != "true" ]; then
+            echo "::warning::Lineage_Hide kernel patches require SUSFS; skipping for SUSFS=false"
+            exit 0
+          fi
+          PATCH_DIR="$GITHUB_WORKSPACE/patches/lineage_hide"
+          sh "$PATCH_DIR/add_sus_lineage_hide.sh" "$PWD"
+          sh "$PATCH_DIR/selinux_hide_expand.sh" "$PWD"
+          echo "CONFIG_KSU_SUSFS_LINEAGE_HIDE=y" >> arch/arm64/configs/gki_defconfig
+          echo "CONFIG_KSU_SELINUX_HIDE_EXPAND=y" >> arch/arm64/configs/gki_defconfig
+          echo "✅ Lineage Hide kernel patches applied"
 
       - name: ⚙️ Configure Kernel Options
         run: |
@@ -983,6 +1015,38 @@ jobs:
           path: ${{ env.LDCACHE_DIR }}
           key: lto-cache-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}
 
+      - name: 🔋 Build op13-cvchg module
+        if: inputs.cvchg_enable
+        run: |
+          set -e
+          cd kernel_workspace
+          git clone --depth=1 --branch v2.4.1 https://github.com/aapplle/op13-cvchg.git op13-cvchg
+          export PATH="$HOME/.cargo/bin:$PATH"
+          if ! command -v cargo >/dev/null 2>&1 || ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup target add aarch64-unknown-linux-musl
+          (
+            cd op13-cvchg
+            cargo build --release --locked --target aarch64-unknown-linux-musl
+            mkdir -p 产物/cvchg/bin/ko
+            cp target/aarch64-unknown-linux-musl/release/cvchg 产物/cvchg/bin/cvchg
+            chmod 0755 产物/cvchg/bin/cvchg
+          )
+          bash "$GITHUB_WORKSPACE/patches/op13-cvchg/build_cvchg_module.sh" \
+            "$GITHUB_WORKSPACE/kernel_workspace/common" \
+            "$GITHUB_WORKSPACE/kout" \
+            "$GITHUB_WORKSPACE/kernel_workspace/op13-cvchg" \
+            "$GITHUB_WORKSPACE/kernel_workspace/clang-r563880c/bin" \
+            "6.6-android15-8-4k"
+          (
+            cd op13-cvchg
+            ZIP_NAME="cvchg-v2.4.1-${{ env.KERNEL_FULL_VERSION }}-palaziks_AOSP-ShiftPorts.zip" \
+              ./src/build.sh --pack-only
+            cp 产物/cvchg-v2.4.1-*.zip "$GITHUB_WORKSPACE/kernel_workspace/"
+          )
+
       - name: 🧠 Package AK3 ZIP
         id: create_zip
         run: |
@@ -1039,6 +1103,13 @@ jobs:
         with:
           name: ${{ steps.create_zip.outputs.ak3name }}
           path: ${{ github.workspace }}/kernel_workspace/AnyKernel*.zip
+
+      - name: 📤 Upload cvchg module
+        if: inputs.cvchg_enable && success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cvchg-module
+          path: ${{ github.workspace }}/kernel_workspace/cvchg-v2.4.1-*.zip
 
       - name: 📝 Make ZRAM module
         run: |
